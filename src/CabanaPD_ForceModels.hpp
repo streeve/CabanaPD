@@ -12,6 +12,8 @@
 #ifndef FORCE_MODELS_H
 #define FORCE_MODELS_H
 
+#include <limits>
+
 #include <CabanaPD_Constants.hpp>
 #include <CabanaPD_Types.hpp>
 
@@ -156,6 +158,7 @@ template <>
 struct FractureModel<NoFracture>
 {
     using fracture_tag = NoFracture;
+    double max = std::numeric_limits<double>::max();
 
     FractureModel() = default;
 
@@ -179,7 +182,7 @@ struct FractureModel<NoFracture>
     }
 
     KOKKOS_FUNCTION
-    auto criticalStretch() const { return DBL_MAX; }
+    auto criticalStretch() const { return max; }
 };
 
 template <>
