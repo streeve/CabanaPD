@@ -20,24 +20,60 @@
 namespace CabanaPD
 {
 
+/*!
+  @brief Forward declaration of a peridynamic heat-transfer implementation.
+
+  @tparam MemorySpace Kokkos memory space.
+  @tparam FractureType Fracture tag: `NoFracture` or `Fracture`.
+*/
 template <class MemorySpace, class FractureType>
 class HeatTransfer;
 
-// Peridynamic heat transfer with forward-Euler time integration.
-// Inherits only because this is a similar neighbor-based kernel.
+/*!
+  @brief Peridynamic heat transfer without fracture handling.
+
+  This specialization computes bond-based thermal conduction across all
+  neighbors and advances particle temperatures with forward-Euler time
+  integration.
+
+  @tparam MemorySpace Kokkos memory space.
+*/
 template <class MemorySpace>
 class HeatTransfer<MemorySpace, NoFracture>
 {
   public:
-    // Using the default exec_space.
+    /*!
+      @brief Default Kokkos execution space associated with `MemorySpace`.
+    */
     using exec_space = typename MemorySpace::execution_space;
+
+    /*!
+      @brief Constructor.
+    */
     HeatTransfer() = default;
 
   protected:
+    /*!
+      @brief Timer for peridynamic heat-transfer computation.
+    */
     Timer _timer;
+
+    /*!
+      @brief Timer for forward-Euler temperature integration.
+    */
     Timer _euler_timer;
 
   public:
+    /*!
+      @brief Compute bond-based heat conduction for all particle neighbors.
+
+      @param model Heat transfer compatible material model.
+      @param conduction Temperature-conduction values to accumulate.
+      @param x Reference-position slice.
+      @param u Displacement slice.
+      @param particles Particle container.
+      @param neighbor Neighbor-list object used to iterate particle bonds.
+    */
     template <class ModelType, class TemperatureType, class PosType,
               class ParticleType, class NeighborType>
     void computeHeatTransferFull( const ModelType& model,
@@ -67,6 +103,13 @@ class HeatTransfer<MemorySpace, NoFracture>
         _timer.stop();
     }
 
+    /*!
+      @brief Advance temperatures with forward-Euler timestep.
+
+      @param model Heat transfer compatible material model.
+      @param particles Particle container with temperature data.
+      @param dt Integration timestep.
+    */
     template <class ModelType, class ParticleType>
     void forwardEuler( const ModelType& model, const ParticleType& particles,
                        const double dt )
@@ -88,14 +131,31 @@ class HeatTransfer<MemorySpace, NoFracture>
     }
 };
 
+/*!
+  @brief Peridynamic heat transfer with fracture-aware bond handling.
+
+  This specialization excludes broken bonds from thermal-conduction.
+
+  @tparam MemorySpace Kokkos memory space.
+*/
 template <class MemorySpace>
 class HeatTransfer<MemorySpace, Fracture>
     : public HeatTransfer<MemorySpace, NoFracture>
 {
   public:
-    // Using the default exec_space.
+    /*!
+      @brief Default Kokkos execution space associated with `MemorySpace`.
+    */
     using exec_space = typename MemorySpace::execution_space;
+
+    /*!
+      @brief Base no-fracture heat-transfer implementation.
+    */
     using base_type = HeatTransfer<MemorySpace, NoFracture>;
+
+    /*!
+      @brief Constructor.
+    */
     HeatTransfer() = default;
 
   protected:
@@ -103,6 +163,18 @@ class HeatTransfer<MemorySpace, Fracture>
     using base_type::_timer;
 
   public:
+    /*!
+      @brief Compute heat conduction through unbroken particle bonds.
+
+      This implementation only conducts heat through bonds which are intact.
+
+      @param model Heat transfer compatible material model.
+      @param conduction Temperature-conduction values to accumulate.
+      @param x Reference-position slice.
+      @param u Displacement slice.
+      @param particles Particle container.
+      @param neighbor Fracture neighbor-list object containing bond states.
+    */
     template <class ModelType, class TemperatureType, class PosType,
               class ParticleType, class NeighborType>
     void computeHeatTransferFull( const ModelType& model,
@@ -130,11 +202,9 @@ class HeatTransfer<MemorySpace, Fracture>
                     Cabana::NeighborList<neighbor_list_type>::getNeighbor(
                         neigh_list, i, n );
 
-                // Get the reference positions and displacements.
                 double xi, r, s;
                 getDistance( x, u, i, j, xi, r, s );
 
-                // Only include unbroken bonds.
                 if ( mu( i, n ) > 0 )
                 {
                     const double coeff = model.microconductivity_function( xi );
@@ -151,7 +221,18 @@ class HeatTransfer<MemorySpace, Fracture>
     }
 };
 
-// Heat transfer free functions.
+/*!
+  @brief Compute peridynamic heat transfer and advance temperature.
+
+  This function resets accumulated conduction, computes heat transfer, and
+  performs forward-Euler temperature integration.
+
+  @param model Heat transfer compatible material model.
+  @param heat_transfer Heat-transfer operator.
+  @param particles Particle container with thermal data.
+  @param neighbor Neighbor-list object.
+  @param dt Integration timestep.
+*/
 template <class ModelType, class HeatTransferType, class ParticleType,
           class NeighborType>
 void computeHeatTransfer( const ModelType& model,
@@ -164,10 +245,8 @@ void computeHeatTransfer( const ModelType& model,
     auto conduction = particles.sliceTemperatureConduction();
     auto conduction_a = particles.sliceTemperatureConductionAtomic();
 
-    // Reset temperature conduction.
     Cabana::deep_copy( conduction, 0.0 );
 
-    // Temperature only needs to be atomic if using team threading.
     if ( std::is_same<typename NeighborType::Tag, Cabana::TeamOpTag>::value )
         heat_transfer.computeHeatTransferFull( model, conduction_a, x, u,
                                                particles, neighbor );

@@ -68,23 +68,57 @@
 namespace CabanaPD
 {
 
+/*!
+  @brief Forward declaration of a velocity-Verlet time integrator.
+
+  @tparam ContactType Contact tag. Supported specializations are
+  `NoContact` and `Contact`.
+*/
 template <typename ContactType = NoContact>
 class VelocityVerlet;
 
+/*!
+  @brief Velocity-Verlet integrator without contact-specific tracking.
+
+  This specialization advances non-frozen local particles using the
+  velocity-Verlet scheme. Given displacement, velocity, force, mass density, and
+  timestep perform a split-step integration.
+*/
 template <>
 class VelocityVerlet<NoContact>
 {
   protected:
-    double _dt, _half_dt;
+    //! Integration timestep.
+    double _dt;
+
+    //! Half of the integration timestep.
+    double _half_dt;
+
+    //! Timer used to measure time spent in integrator operations.
     Timer _timer;
 
   public:
+    /*!
+      @brief Construct an integrator with the specified timestep.
+
+      @param dt Integration timestep.
+    */
     VelocityVerlet( double dt )
         : _dt( dt )
     {
         _half_dt = 0.5 * dt;
     }
 
+    /*!
+      @brief Perform the first half of a velocity-Verlet timestep.
+
+      Updates velocity by a half step using the current force, then updates
+      displacement by a full step. This operation excludes frozen and ghost
+      particles.
+
+      @param - Kokkos execution space.
+      @param p Particle data to update.
+    */
     template <class ExecutionSpace, class ParticlesType>
     void initialHalfStep( ExecutionSpace, ParticlesType& p )
     {
@@ -115,6 +149,16 @@ class VelocityVerlet<NoContact>
         _timer.stop();
     }
 
+    /*!
+      @brief Perform the final half of a velocity-Verlet timestep.
+
+      This method completes an integration step after forces have been
+      recomputed for updated particle displacements by updating velocity with a
+      second half step. This operation excludes frozen and ghost particles.
+
+      @param - Kokkos execution space.
+      @param p Particle data to update.
+    */
     template <class ExecutionSpace, class ParticlesType>
     void finalHalfStep( ExecutionSpace, ParticlesType& p )
     {
@@ -140,10 +184,29 @@ class VelocityVerlet<NoContact>
         _timer.stop();
     }
 
+    /*!
+      @brief Get initialization time associated with this integrator.
+
+      @return Always `0.0`.
+    */
     double timeInit() { return 0.0; };
+
+    /*!
+      @brief Get accumulated integration execution time.
+
+      @return Time recorded by the integrator timer.
+    */
     auto time() { return _timer.time(); };
 };
 
+/*!
+  @brief Velocity-Verlet integrator with contact neighbor-rebuild tracking.
+
+  In addition to the standard velocity-Verlet initial half step, this
+  specialization computes the largest displacement since the most recent
+  neighbor-list build. The maximum is stored in the particle container and can
+  be used to determine whether a dynamic contact neighbor list must be rebuilt.
+*/
 template <>
 class VelocityVerlet<Contact> : public VelocityVerlet<NoContact>
 {
@@ -151,6 +214,14 @@ class VelocityVerlet<Contact> : public VelocityVerlet<NoContact>
     using base_type::base_type;
 
   public:
+    /*!
+      @brief Perform the initial velocity-Verlet half step and track maximum
+      displacement.
+
+      @param - Kokkos execution space.
+      @param p Particle data to update and store the maximum displacement since
+      the previous neighbor build.
+    */
     template <class ExecutionSpace, class ParticlesType>
     void initialHalfStep( ExecutionSpace, ParticlesType& p )
     {
