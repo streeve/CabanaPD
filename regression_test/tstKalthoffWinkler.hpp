@@ -38,14 +38,22 @@ TEST( TEST_CATEGORY, KalthoffWinkler )
 
     // This test is based on checking that the crack grows at the correct angle.
     std::ifstream outfile( outname );
+    bool open = outfile.is_open();
+    EXPECT_EQ( open, true );
+
     std::string line;
+    std::size_t num_lines = 0;
     double max_crack_y;
     while ( std::getline( outfile, line ) )
     {
         if ( !line.empty() )
+        {
             max_crack_y = std::stod( line );
+            num_lines++;
+        }
     }
     outfile.close();
+    EXPECT_GT( num_lines, 0 );
 
     // Check the maximum crack extent, with a tolerance of dy/10.
     // This expected result comes from running this case with exactly these

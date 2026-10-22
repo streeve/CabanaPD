@@ -75,10 +75,6 @@ MESSAGE(STATUS "CabanaPD Revision = '${CabanaPD_GIT_COMMIT_HASH}'")
 ## Build CabanaPD
 ##---------------------------------------------------------------------------##
 add_subdirectory(src)
-option(CabanaPD_ENABLE_EXAMPLES "Build examples" OFF)
-if(CabanaPD_ENABLE_EXAMPLES)
-  add_subdirectory(examples)
-endif()
 
 ##---------------------------------------------------------------------------##
 ## Unit tests
@@ -101,7 +97,17 @@ if(CabanaPD_ENABLE_TESTING)
   add_subdirectory(unit_test)
 endif()
 if(CabanaPD_ENABLE_REGRESSION_TESTING)
+  # Examples are used inside the regression.
+  set(CabanaPD_ENABLE_EXAMPLES ON)
   add_subdirectory(regression_test)
+endif()
+
+##---------------------------------------------------------------------------##
+## Examples
+##---------------------------------------------------------------------------##
+option(CabanaPD_ENABLE_EXAMPLES "Build examples" OFF)
+if(CabanaPD_ENABLE_EXAMPLES)
+  add_subdirectory(examples)
 endif()
 
 ##---------------------------------------------------------------------------##

@@ -64,7 +64,11 @@ TEST( TEST_CATEGORY, ElasticWave )
     // represent the curve well, except the boundary points. This is extremely
     // specific to the initial state and the final time.
     std::ifstream outfile( outname );
+    bool open = outfile.is_open();
+    EXPECT_EQ( open, true );
+
     std::string line;
+    std::size_t num_lines = 0;
     double total_err = 0.0;
     while ( std::getline( outfile, line ) )
     {
@@ -89,9 +93,11 @@ TEST( TEST_CATEGORY, ElasticWave )
             // was fit with a higher resolution run.
             EXPECT_LT( rel_err, 0.035 );
             total_err += diff_err * diff_err;
+            num_lines++;
         }
     }
     outfile.close();
+    EXPECT_GT( num_lines, 0 );
 
     EXPECT_LT( std::sqrt( total_err ), 3e-5 );
 }
