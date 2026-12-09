@@ -120,3 +120,26 @@ if(CLANG_FORMAT_FOUND)
     COMMAND ${CLANG_FORMAT_EXECUTABLE} -i -style=file ${FORMAT_SOURCES}
     DEPENDS ${FORMAT_SOURCES})
 endif()
+
+##---------------------------------------------------------------------------##
+## Documentation
+##---------------------------------------------------------------------------##
+option(CabanaPD_BUILD_DOCS "Build Doxygen documentation." OFF)
+if (CabanaPD_BUILD_DOCS)
+
+  find_package(Doxygen)
+  if (DOXYGEN_FOUND)
+    set(DOXYGEN_FILE_PATTERNS *.cpp *.hpp)
+    # ignore build directory (e.g. for CI)
+    set(DOXYGEN_EXCLUDE_PATTERNS "*/build/*")
+    set(DOXYGEN_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/doc/doxygen)
+    set(DOXYGEN_USE_MATHJAX YES)
+    set(DOXYGEN_MATHJAX_EXTENSIONS TeX/AMSmath TeX/AMSsymbols)
+    doxygen_add_docs( doxygen
+      ${PROJECT_SOURCE_DIR}
+      COMMENT "Generate doxygen pages"
+    )
+  endif ()
+else ()
+  message(STATUS "Documentation generation disabled!")
+endif ()
